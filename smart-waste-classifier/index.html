@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Waste Classifier</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.2.0/dist/tf.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #101820;
+      color: #f2f2f2;
+    }
+    video, canvas {
+      border-radius: 10px;
+      margin-top: 20px;
+      width: 320px;
+      height: 240px;
+    }
+    #result {
+      margin-top: 20px;
+      font-size: 1.5em;
+      font-weight: bold;
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      background: #00adb5;
+      border: none;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #007d82;
+    }
+  </style>
+</head>
+<body>
+  <h1>♻️ Smart Waste Classifier</h1>
+  <video id="camera" autoplay playsinline></video>
+  <br />
+  <button id="classifyBtn">Classify Waste</button>
+  <div id="result">Loading model...</div>
+
+  <script>
+    let model;
+    const video = document.getElementById("camera");
+    const resultEl = document.getElementById("result");
+    const classifyBtn = document.getElementById("classifyBtn");
+
+    async function setupCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+      return new Promise((resolve) => {
+        video.onloadedmetadata = () => resolve(video);
+      });
+    }
+
+    async function loadModel() {
+      // Replace this path with your own Teachable Machine TF.js export URL
+      model = await tf.loadLayersModel("model/model.json");
+      resultEl.textContent = "Model Loaded ✅";
+    }
+
+    async function classifyFrame() {
+      const tensor = tf.browser.fromPixels(video)
+        .resizeNearestNeighbor([96, 96]) // Match your model input size
+        .toFloat()
+        .div(255.0)
+        .expandDims();
+
+      const prediction = await model.predict(tensor).data();
+      const classes = ["Dry Waste", "Wet Waste"];
+      const result = classes[prediction[0] > prediction[1] ? 0 : 1];
+
+      resultEl.textContent = `🗑️ ${result}`;
+      tensor.dispose();
+    }
+
+    classifyBtn.addEventListener("click", classifyFrame);
+
+    // Initialize
+    (async () => {
+      await setupCamera();
+      await loadModel();
+    })();
+  </script>
+</body>
+</html>
